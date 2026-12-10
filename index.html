@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de XML NF-e — Melhor Envio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+
+    header h1 {
+      margin: 0 0 6px 0;
+      font-size: 1.5rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 16px 0;
+      font-size: 1.1rem;
+      color: #60a5fa;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: var(--muted);
+      font-weight: normal;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+    }
+
+    .col-1 { grid-column: span 1; }
+    .col-2 { grid-column: span 2; }
+    .col-3 { grid-column: span 3; }
+    .col-4 { grid-column: span 4; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-7 { grid-column: span 7; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    @media (max-width: 768px) {
+      .col-1, .col-2, .col-3, .col-4, .col-5, .col-6, .col-7, .col-8 { grid-column: span 12; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.99); }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .btn-secondary:hover { background: #475569; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .status {
+      font-size: 0.82rem;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+    .status.loading { color: var(--warning); }
+    .status.ok { color: var(--success); }
+    .status.err { color: #f87171; }
+
+    .endereco-fixo-box {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Gerador de XML — Melhor Envio</h1>
+      <p>Comece pela chave de acesso da NF para extrair o CNPJ do remetente e os dados da nota.</p>
+    </header>
+
+    <!-- 1. CHAVE DE ACESSO E DADOS DA NOTA -->
+    <div class="card">
+      <h2>
+        1. Chave de Acesso e Dados da NF-e
+        <span class="badge" id="infoChave">Chave: 0 / 44 dígitos</span>
+      </h2>
+      <div class="grid">
+        <div class="col-8">
+          <label for="chNFe">Chave de Acesso da NF (44 dígitos) *</label>
+          <input type="text" id="chNFe" maxlength="54" placeholder="Cole ou digite os 44 dígitos da chave de acesso" required autofocus />
+          <div class="status" id="statusChave"></div>
+        </div>
+        <div class="col-4">
+          <label for="vNF">Valor Total da NF (R$) *</label>
+          <input type="text" id="vNF" placeholder="Ex: 150,00" required />
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. REMETENTE -->
+    <div class="card">
+      <h2>
+        2. Remetente
+        <span class="badge">Endereço fixo • Dados editáveis</span>
+      </h2>
+      <div class="grid">
+        <div class="col-5">
+          <label for="cnpjRem">CNPJ do Remetente *</label>
+          <div class="input-group">
+            <input type="text" id="cnpjRem" maxlength="18" placeholder="Preenchido pela chave ou digite" />
+            <button type="button" class="btn-secondary" id="btnBuscarRem">Buscar</button>
+          </div>
+          <div class="status" id="statusRem"></div>
+        </div>
+
+        <div class="col-7">
+          <label for="xNomeRem">Nome / Razão Social do Remetente *</label>
+          <input type="text" id="xNomeRem" placeholder="Razão social ou nome da empresa" required />
+        </div>
+
+        <div class="col-4">
+          <label for="ieRem">Inscrição Estadual (IE)</label>
+          <input type="text" id="ieRem" placeholder="Ex: 072787350" />
+        </div>
+
+        <div class="col-8">
+          <label for="foneRem">Telefone</label>
+          <input type="text" id="foneRem" placeholder="Ex: 85999999999" />
+        </div>
+
+        <div class="col-12">
+          <div class="endereco-fixo-box">
+            <strong>Endereço Fixo:</strong> Rua Indiara, 311 - Siqueira - CEP 60736030 - Fortaleza - CE
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. DESTINATÁRIO -->
+    <div class="card">
+      <h2>
+        3. Destinatário
+        <span class="badge">Digite CNPJ (14 dígitos) ou CPF (11 dígitos)</span>
+      </h2>
+      <div class="grid">
+        <div class="col-5">
+          <label for="docDest">CNPJ ou CPF *</label>
+          <div class="input-group">
+            <input type="text" id="docDest" maxlength="18" placeholder="00.000.000/0000-00" />
+            <button type="button" class="btn-secondary" id="btnBuscarDoc">Buscar</button>
+          </div>
+          <div class="status" id="statusDoc"></div>
+        </div>
+
+        <div class="col-7">
+          <label for="xNome">Nome / Razão Social *</label>
+          <input type="text" id="xNome" placeholder="Nome completo ou Razão Social" required />
+        </div>
+
+        <div class="col-4">
+          <label for="ieDest">Inscrição Estadual (IE)</label>
+          <input type="text" id="ieDest" placeholder="Opcional (vazio se isento/PF)" />
+        </div>
+
+        <div class="col-4">
+          <label for="foneDest">Telefone</label>
+          <input type="text" id="foneDest" placeholder="Ex: 85999999999" />
+        </div>
+
+        <div class="col-4">
+          <label for="emailDest">E-mail</label>
+          <input type="email" id="emailDest" placeholder="cliente@email.com" />
+        </div>
+
+        <div class="col-12"><hr style="border:0; border-top:1px solid var(--border); margin: 4px 0;"></div>
+
+        <div class="col-4">
+          <label for="cepDest">CEP *</label>
+          <div class="input-group">
+            <input type="text" id="cepDest" maxlength="9" placeholder="00000-000" required />
+            <button type="button" class="btn-secondary" id="btnBuscarCep">CEP</button>
+          </div>
+          <div class="status" id="statusCep"></div>
+        </div>
+
+        <div class="col-6">
+          <label for="xLgr">Logradouro (Rua / Av.) *</label>
+          <input type="text" id="xLgr" required />
+        </div>
+
+        <div class="col-2">
+          <label for="nro">Número *</label>
+          <input type="text" id="nro" value="S/N" required />
+        </div>
+
+        <div class="col-4">
+          <label for="xCpl">Complemento</label>
+          <input type="text" id="xCpl" placeholder="Casa, Apto, Sala..." />
+        </div>
+
+        <div class="col-4">
+          <label for="xBairro">Bairro *</label>
+          <input type="text" id="xBairro" required />
+        </div>
+
+        <div class="col-3">
+          <label for="xMun">Cidade *</label>
+          <input type="text" id="xMun" required />
+        </div>
+
+        <div class="col-1">
+          <label for="uf">UF *</label>
+          <input type="text" id="uf" maxlength="2" style="text-transform: uppercase;" required />
+        </div>
+
+        <input type="hidden" id="cMun" value="2304400" />
+      </div>
+    </div>
+
+    <button type="button" class="btn-primary" id="btnGerar">Gerar e Baixar XML</button>
+  </div>
+
+  <script>
+    const ENDERECO_REMETENTE_FIXO = {
+      xLgr: "Rua Indiara",
+      nro: "311",
+      xBairro: "Siqueira",
+      cMun: "2304400",
+      xMun: "Fortaleza",
+      UF: "CE",
+      cUF: "23",
+      CEP: "60736030"
+    };
+
+    const CRT_REMETENTE_FIXO = "1";
+    const PRODUTO_PADRAO_XML = "Mercadoria";
+
+    const UF_POR_CUF = {
+      "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "17": "TO",
+      "21": "MA", "22": "PI", "23": "CE", "24": "RN", "25": "PB", "26": "PE", "27": "AL", "28": "SE", "29": "BA",
+      "31": "MG", "32": "ES", "33": "RJ", "35": "SP",
+      "41": "PR", "42": "SC", "43": "RS",
+      "50": "MS", "51": "MT", "52": "GO", "53": "DF"
+    };
+
+    const apenasNumeros = (str) => (str || "").replace(/\D/g, "");
+
+    function escapeXml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function formatarMoedaInput(val) {
+      const num = parseFloat(String(val).replace(/\./g, "").replace(",", "."));
+      return isNaN(num) ? "0.00" : num.toFixed(2);
+    }
+
+    // Extrai campos da chave de acesso de 44 dígitos:
+    // cUF(0..1), AAMM(2..5), CNPJ(6..19), mod(20..21), serie(22..24), nNF(25..33), tpEmis(34), cNF(35..42), cDV(43)
+    function parseChaveAcesso(chaveRaw) {
+      const ch = apenasNumeros(chaveRaw);
+      if (ch.length !== 44) return null;
+
+      const cUFChave = ch.slice(0, 2);
+      const ufChave = UF_POR_CUF[cUFChave] || "";
+      const aamm = ch.slice(2, 6);
+      const cnpjEmit = ch.slice(6, 20);
+      const mod = ch.slice(20, 22);
+      const serieNum = String(parseInt(ch.slice(22, 25), 10) || 1);
+      const nNFNum = String(parseInt(ch.slice(25, 34), 10) || 0);
+      const tpEmis = ch.slice(34, 35) || "1";
+      const cNF = ch.slice(35, 43);
+      const cDV = ch.slice(43, 44);
+
+      return { ch, cUFChave, ufChave, aamm, cnpjEmit, mod, serieNum, nNFNum, tpEmis, cNF, cDV };
+    }
+
+    function consultarReceitaWSJsonp(cnpjLimpo) {
+      return new Promise((resolve, reject) => {
+        const cbName = "cbReceitaWS_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("Tempo esgotado na consulta de fallback."));
+        }, 8000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          if (!data || data.status === "ERROR") {
+            reject(new Error((data && data.message) || "CNPJ não encontrado."));
+            return;
+          }
+          resolve({
+            razao_social: data.nome || data.fantasia || "",
+            ddd_telefone_1: data.telefone || "",
+            email: data.email || "",
+            cep: data.cep || "",
+            logradouro: data.logradouro || "",
+            numero: data.numero || "S/N",
+            complemento: data.complemento || "",
+            bairro: data.bairro || "",
+            municipio: data.municipio || "",
+            uf: data.uf || "",
+            inscricao_estadual: data.inscricao_estadual || ""
+          });
+        };
+
+        script.src = `https://receitaws.com.br/v1/cnpj/${cnpjLimpo}?callback=${cbName}`;
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("Falha ao consultar CNPJ nas bases disponíveis."));
+        };
+        document.body.appendChild(script);
+      });
+    }
+
+    async function consultarDadosCNPJ(cnpjLimpo) {
+      try {
+        const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjLimpo}`);
+        if (resp.ok) {
+          return await resp.json();
+        }
+        throw new Error(`HTTP ${resp.status}`);
+      } catch (_) {
+        return await consultarReceitaWSJsonp(cnpjLimpo);
+      }
+    }
+
+    let ultimoCnpjRemConsultado = "";
+
+    async function buscarCNPJRemetente(cnpjLimpo, forcar = false) {
+      if (!forcar && cnpjLimpo === ultimoCnpjRemConsultado && document.getElementById("xNomeRem").value.trim()) {
+        return;
+      }
+      ultimoCnpjRemConsultado = cnpjLimpo;
+
+      const statusEl = document.getElementById("statusRem");
+      statusEl.className = "status loading";
+      statusEl.textContent = "Consultando CNPJ do remetente...";
+
+      try {
+        const data = await consultarDadosCNPJ(cnpjLimpo);
+
+        document.getElementById("xNomeRem").value = data.razao_social || data.nome_fantasia || "";
+        if (data.ddd_telefone_1 && !document.getElementById("foneRem").value) {
+          document.getElementById("foneRem").value = apenasNumeros(data.ddd_telefone_1);
+        }
+
+        const ieEncontrada = apenasNumeros(data.inscricao_estadual || data.ie || "");
+        if (ieEncontrada) {
+          document.getElementById("ieRem").value = ieEncontrada;
+          statusEl.className = "status ok";
+          statusEl.textContent = "Nome e IE carregados (campos editáveis).";
+        } else {
+          statusEl.className = "status ok";
+          statusEl.textContent = "Nome carregado (se precisar, informe a IE manualmente).";
+        }
+      } catch (err) {
+        ultimoCnpjRemConsultado = "";
+        statusEl.className = "status err";
+        statusEl.textContent = err.message || "Erro ao consultar CNPJ.";
+      }
+    }
+
+    const chInput = document.getElementById("chNFe");
+    const cnpjRemInput = document.getElementById("cnpjRem");
+
+    function processarChaveInput() {
+      const digitos = apenasNumeros(chInput.value);
+      document.getElementById("infoChave").textContent = `Chave: ${digitos.length} / 44 dígitos`;
+      const statusChave = document.getElementById("statusChave");
+
+      if (digitos.length === 44) {
+        const parsed = parseChaveAcesso(digitos);
+        const ufTexto = parsed.ufChave ? ` (${parsed.ufChave})` : "";
+        statusChave.className = "status ok";
+        statusChave.textContent = `NF nº ${parsed.nNFNum} • Série ${parsed.serieNum} • AAMM ${parsed.aamm} • UF ${parsed.cUFChave}${ufTexto}`;
+
+        if (parsed.cnpjEmit && apenasNumeros(cnpjRemInput.value) !== parsed.cnpjEmit) {
+          cnpjRemInput.value = parsed.cnpjEmit;
+          buscarCNPJRemetente(parsed.cnpjEmit);
+        }
+      } else if (digitos.length > 0) {
+        statusChave.className = "status loading";
+        statusChave.textContent = `Aguardando 44 dígitos (faltam ${44 - digitos.length}).`;
+      } else {
+        statusChave.className = "status";
+        statusChave.textContent = "";
+      }
+    }
+
+    chInput.addEventListener("input", processarChaveInput);
+    chInput.addEventListener("paste", () => setTimeout(processarChaveInput, 0));
+
+    cnpjRemInput.addEventListener("blur", () => {
+      const num = apenasNumeros(cnpjRemInput.value);
+      if (num.length === 14) {
+        buscarCNPJRemetente(num);
+      }
+    });
+
+    document.getElementById("btnBuscarRem").addEventListener("click", () => {
+      const num = apenasNumeros(cnpjRemInput.value);
+      if (num.length === 14) {
+        buscarCNPJRemetente(num, true);
+      } else {
+        alert("Digite um CNPJ válido com 14 números para buscar.");
+      }
+    });
+
+    let ultimoCnpjDestConsultado = "";
+
+    async function buscarCNPJ(cnpjLimpo, forcar = false) {
+      if (!forcar && cnpjLimpo === ultimoCnpjDestConsultado && document.getElementById("xNome").value.trim()) {
+        return;
+      }
+      ultimoCnpjDestConsultado = cnpjLimpo;
+
+      const statusEl = document.getElementById("statusDoc");
+      statusEl.className = "status loading";
+      statusEl.textContent = "Consultando CNPJ...";
+
+      try {
+        const data = await consultarDadosCNPJ(cnpjLimpo);
+
+        document.getElementById("xNome").value = data.razao_social || data.nome_fantasia || "";
+        document.getElementById("foneDest").value = apenasNumeros(data.ddd_telefone_1 || "");
+        document.getElementById("emailDest").value = data.email || "";
+
+        const cep = apenasNumeros(data.cep);
+        document.getElementById("cepDest").value = cep;
+        document.getElementById("xLgr").value = data.logradouro || "";
+        document.getElementById("nro").value = data.numero || "S/N";
+        document.getElementById("xCpl").value = data.complemento || "";
+        document.getElementById("xBairro").value = data.bairro || "";
+        document.getElementById("xMun").value = data.municipio || "";
+        document.getElementById("uf").value = data.uf || "";
+
+        if (data.codigo_municipio_ibge) {
+          document.getElementById("cMun").value = String(data.codigo_municipio_ibge);
+        } else if (cep.length === 8) {
+          await buscarCEP(cep, true);
+        }
+
+        statusEl.className = "status ok";
+        statusEl.textContent = "Dados da empresa carregados (campos editáveis).";
+      } catch (err) {
+        ultimoCnpjDestConsultado = "";
+        statusEl.className = "status err";
+        statusEl.textContent = err.message || "Erro ao consultar CNPJ.";
+      }
+    }
+
+    async function buscarCEP(cepLimpo, silencioso = false) {
+      const statusEl = document.getElementById("statusCep");
+      if (!silencioso) {
+        statusEl.className = "status loading";
+        statusEl.textContent = "Buscando CEP...";
+      }
+
+      try {
+        const resp = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+        if (!resp.ok) throw new Error("Falha ao consultar CEP.");
+        const data = await resp.json();
+        if (data.erro) throw new Error("CEP não encontrado.");
+
+        if (!silencioso || !document.getElementById("xLgr").value) {
+          document.getElementById("xLgr").value = data.logradouro || "";
+          document.getElementById("xBairro").value = data.bairro || "";
+          document.getElementById("xMun").value = data.localidade || "";
+          document.getElementById("uf").value = data.uf || "";
+          if (data.complemento && !document.getElementById("xCpl").value) {
+            document.getElementById("xCpl").value = data.complemento;
+          }
+        }
+        if (data.ibge) {
+          document.getElementById("cMun").value = data.ibge;
+        }
+
+        if (!silencioso) {
+          statusEl.className = "status ok";
+          statusEl.textContent = "Endereço atualizado.";
+        }
+      } catch (err) {
+        if (!silencioso) {
+          statusEl.className = "status err";
+          statusEl.textContent = err.message || "Erro ao buscar CEP.";
+        }
+      }
+    }
+
+    const docInput = document.getElementById("docDest");
+    docInput.addEventListener("blur", () => {
+      const num = apenasNumeros(docInput.value);
+      if (num.length === 14) {
+        buscarCNPJ(num);
+      } else if (num.length === 11) {
+        const statusEl = document.getElementById("statusDoc");
+        statusEl.className = "status ok";
+        statusEl.textContent = "CPF detectado. Preencha o nome e o CEP.";
+      }
+    });
+
+    docInput.addEventListener("input", () => {
+      const num = apenasNumeros(docInput.value);
+      if (num.length === 11) {
+        const statusEl = document.getElementById("statusDoc");
+        statusEl.className = "status ok";
+        statusEl.textContent = "CPF detectado. Preencha o nome e o CEP.";
+      }
+    });
+
+    document.getElementById("btnBuscarDoc").addEventListener("click", () => {
+      const num = apenasNumeros(docInput.value);
+      if (num.length === 14) {
+        buscarCNPJ(num, true);
+      } else {
+        alert("Digite um CNPJ válido com 14 números para buscar.");
+      }
+    });
+
+    const cepInput = document.getElementById("cepDest");
+    cepInput.addEventListener("input", () => {
+      const num = apenasNumeros(cepInput.value);
+      if (num.length === 8) {
+        buscarCEP(num);
+      }
+    });
+
+    document.getElementById("btnBuscarCep").addEventListener("click", () => {
+      const num = apenasNumeros(cepInput.value);
+      if (num.length === 8) {
+        buscarCEP(num);
+      } else {
+        alert("Digite um CEP válido com 8 números.");
+      }
+    });
+
+    function limparFormulario() {
+      const idsLimpar = [
+        "chNFe", "vNF",
+        "cnpjRem", "xNomeRem", "ieRem", "foneRem",
+        "docDest", "xNome", "ieDest", "foneDest", "emailDest",
+        "cepDest", "xLgr", "xCpl", "xBairro", "xMun", "uf"
+      ];
+      idsLimpar.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+
+      document.getElementById("nro").value = "S/N";
+      document.getElementById("cMun").value = "2304400";
+      document.getElementById("infoChave").textContent = "Chave: 0 / 44 dígitos";
+
+      ["statusChave", "statusRem", "statusDoc", "statusCep"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.className = "status";
+          el.textContent = "";
+        }
+      });
+
+      ultimoCnpjRemConsultado = "";
+      ultimoCnpjDestConsultado = "";
+      chInput.focus();
+    }
+
+    document.getElementById("btnGerar").addEventListener("click", () => {
+      const parsedChave = parseChaveAcesso(chInput.value);
+      const vNF = formatarMoedaInput(document.getElementById("vNF").value);
+
+      const cnpjRem = apenasNumeros(cnpjRemInput.value);
+      const xNomeRem = document.getElementById("xNomeRem").value.trim();
+      const ieRem = apenasNumeros(document.getElementById("ieRem").value);
+      const foneRem = apenasNumeros(document.getElementById("foneRem").value);
+
+      const docDest = apenasNumeros(document.getElementById("docDest").value);
+      const xNome = document.getElementById("xNome").value.trim();
+      const ieDest = apenasNumeros(document.getElementById("ieDest").value);
+      const foneDest = apenasNumeros(document.getElementById("foneDest").value);
+      const emailDest = document.getElementById("emailDest").value.trim();
+
+      const cepDest = apenasNumeros(document.getElementById("cepDest").value);
+      const xLgr = document.getElementById("xLgr").value.trim();
+      const nro = document.getElementById("nro").value.trim() || "S/N";
+      const xCpl = document.getElementById("xCpl").value.trim();
+      const xBairro = document.getElementById("xBairro").value.trim();
+      const xMun = document.getElementById("xMun").value.trim();
+      const uf = document.getElementById("uf").value.trim().toUpperCase();
+      const cMun = apenasNumeros(document.getElementById("cMun").value) || "9999999";
+
+      if (!parsedChave) {
+        alert("Informe uma Chave de Acesso da NF válida com exatamente 44 dígitos.");
+        return;
+      }
+
+      if (cnpjRem.length !== 14 || !xNomeRem) {
+        alert("Informe o CNPJ (14 dígitos) e o Nome/Razão Social do remetente.");
+        return;
+      }
+
+      if (parseFloat(vNF) <= 0 || !docDest || !xNome || cepDest.length !== 8 || !xLgr || !xMun || !uf) {
+        alert("Por favor, preencha todos os campos obrigatórios (*) corretamente.");
+        return;
+      }
+
+      if (docDest.length !== 11 && docDest.length !== 14) {
+        alert("O documento do destinatário deve ter 11 dígitos (CPF) ou 14 dígitos (CNPJ).");
+        return;
+      }
+
+      const { ch: chNFe, cUFChave, aamm, mod, serieNum, nNFNum, tpEmis, cNF, cDV } = parsedChave;
+
+      const agora = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const anoChave = 2000 + parseInt(aamm.slice(0, 2), 10);
+      const mesChave = pad(parseInt(aamm.slice(2, 4), 10) || (agora.getMonth() + 1));
+      const dia = pad(agora.getDate());
+      const hora = pad(agora.getHours());
+      const min = pad(agora.getMinutes());
+      const seg = pad(agora.getSeconds());
+      const dhEmi = `${anoChave}-${mesChave}-${dia}T${hora}:${min}:${seg}-03:00`;
+
+      const isInterestadual = ENDERECO_REMETENTE_FIXO.UF !== uf;
+      const idDest = isInterestadual ? "2" : "1";
+      const cfop = isInterestadual ? "6102" : "5102";
+      const natOp = isInterestadual ? "Venda de mercadoria (Operacao interestadual)" : "Venda de mercadoria (Operacao interna)";
+
+      const tagIERem = ieRem ? `<IE>${ieRem}</IE>` : "";
+      const tagFoneRem = foneRem ? `<fone>${foneRem}</fone>` : "";
+
+      const tagDocDest = docDest.length === 14
+        ? `<CNPJ>${docDest}</CNPJ>`
+        : `<CPF>${docDest}</CPF>`;
+
+      const indIEDest = (docDest.length === 14 && ieDest) ? "1" : "9";
+      const tagIEDest = (docDest.length === 14 && ieDest) ? `<IE>${ieDest}</IE>` : "";
+      const tagFoneDest = foneDest ? `<fone>${foneDest}</fone>` : "";
+      const tagEmailDest = emailDest ? `<email>${escapeXml(emailDest)}</email>` : "";
+      const tagCplEntrega = xCpl ? `<xCpl>${escapeXml(xCpl)}</xCpl>` : "";
+
+      const nProt = `2${cUFChave}${aamm.slice(0, 2)}${String(Math.floor(1000000000 + Math.random() * 9000000000))}`;
+
+      const xmlContent = `<?xml version="1.0" encoding="utf-8"?>
+<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe"><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${chNFe}" versao="4.00"><ide><cUF>${cUFChave}</cUF><cNF>${cNF}</cNF><natOp>${escapeXml(natOp)}</natOp><mod>${mod}</mod><serie>${serieNum}</serie><nNF>${nNFNum}</nNF><dhEmi>${dhEmi}</dhEmi><dhSaiEnt>${dhEmi}</dhSaiEnt><tpNF>1</tpNF><idDest>${idDest}</idDest><cMunFG>${ENDERECO_REMETENTE_FIXO.cMun}</cMunFG><tpImp>1</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${cDV}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>${docDest.length === 11 ? "1" : "0"}</indFinal><indPres>0</indPres><procEmi>0</procEmi><verProc>2.0.0</verProc></ide><emit><CNPJ>${cnpjRem}</CNPJ><xNome>${escapeXml(xNomeRem)}</xNome><enderEmit><xLgr>${escapeXml(ENDERECO_REMETENTE_FIXO.xLgr)}</xLgr><nro>${escapeXml(ENDERECO_REMETENTE_FIXO.nro)}</nro><xBairro>${escapeXml(ENDERECO_REMETENTE_FIXO.xBairro)}</xBairro><cMun>${ENDERECO_REMETENTE_FIXO.cMun}</cMun><xMun>${escapeXml(ENDERECO_REMETENTE_FIXO.xMun)}</xMun><UF>${ENDERECO_REMETENTE_FIXO.UF}</UF><CEP>${ENDERECO_REMETENTE_FIXO.CEP}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneRem}</enderEmit>${tagIERem}<CRT>${CRT_REMETENTE_FIXO}</CRT></emit><dest>${tagDocDest}<xNome>${escapeXml(xNome)}</xNome><enderDest><xLgr>${escapeXml(xLgr)}</xLgr><nro>${escapeXml(nro)}</nro>${tagCplEntrega}<xBairro>${escapeXml(xBairro)}</xBairro><cMun>${cMun}</cMun><xMun>${escapeXml(xMun)}</xMun><UF>${uf}</UF><CEP>${cepDest}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneDest}</enderDest><indIEDest>${indIEDest}</indIEDest>${tagIEDest}${tagEmailDest}</dest><det nItem="1"><prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>${escapeXml(PRODUTO_PADRAO_XML)}</xProd><NCM>62121000</NCM><CFOP>${cfop}</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>${vNF}00000000</vUnCom><vProd>${vNF}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>${vNF}00000000</vUnTrib><indTot>1</indTot></prod><imposto><vTotTrib>0.00</vTotTrib><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISNT><CST>07</CST></PISNT></PIS><COFINS><COFINSNT><CST>07</CST></COFINSNT></COFINS></imposto><vItem>${vNF}</vItem></det><total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCPUFDest>0.00</vFCPUFDest><vICMSUFDest>0.00</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot><vNFTot>${vNF}</vNFTot></total><transp><modFrete>1</modFrete><vol><qVol>1</qVol><esp>Volumes</esp><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp><pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag><infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL</infCpl></infAdic></infNFe></NFe><protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><verAplic>SVRS2612041927DR</verAplic><chNFe>${chNFe}</chNFe><dhRecbto>${dhEmi}</dhRecbto><nProt>${nProt}</nProt><digVal>iOYhH8llTF8u5UTLphqOhwEkq3c=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe></nfeProc>`;
+
+      const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NF-${nNFNum}-${serieNum}.xml`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      limparFormulario();
+    });
+  </script>
+</body>
+</html>
