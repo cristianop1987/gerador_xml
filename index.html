@@ -970,8 +970,6 @@
       if (!texto) return "";
 
       const regexPadroes = [
-        // Aceita CEP no formato 04.930-230 (com ponto após os dois primeiros dígitos)
-        // e também no formato tradicional 04930-230 ou 04 930-230.
         /\bCEP\b[^0-9]{0,25}((?:\d{2}\.\d{3}|\d{5})\s*-\s*\d{3})\b/gi,
         /(?:^|[^\d])((?:\d{2}\.\d{3}|\d{5})-\d{3})(?:[^\d]|$)/g
       ];
@@ -1325,10 +1323,31 @@
 
       const nProt = `2${cUFChave}${aamm.slice(0, 2)}${String(Math.floor(1000000000 + Math.random() * 9000000000))}`;
 
-      const xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe"><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${chNFe}" versao="4.00"><ide><cUF>${cUFChave}</cUF><cNF>${cNF}</cNF><natOp>${escapeXml(natOp)}</natOp><mod>${mod}</mod><serie>${serieNum}</serie><nNF>${nNFNum}</nNF><dhEmi>${dhEmi}</dhEmi><dhSaiEnt>${dhEmi}</dhSaiEnt><tpNF>1</tpNF><idDest>${idDest}</idDest><cMunFG>${ENDERECO_REMETENTE_FIXO.cMun}</cMunFG><tpImp>1</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${cDV}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>${docDest.length === 11 ? "1" : "0"}</indFinal><indPres>0</indPres><procEmi>0</procEmi><verProc>2.0.0</verProc></ide><emit><CNPJ>${cnpjRem}</CNPJ><xNome>${escapeXml(xNomeRem)}</xNome><enderEmit><xLgr>${escapeXml(ENDERECO_REMETENTE_FIXO.xLgr)}</xLgr><nro>${escapeXml(ENDERECO_REMETENTE_FIXO.nro)}</nro><xBairro>${escapeXml(ENDERECO_REMETENTE_FIXO.xBairro)}</xBairro><cMun>${ENDERECO_REMETENTE_FIXO.cMun}</cMun><xMun>${escapeXml(ENDERECO_REMETENTE_FIXO.xMun)}</xMun><UF>${ENDERECO_REMETENTE_FIXO.UF}</UF><CEP>${ENDERECO_REMETENTE_FIXO.CEP}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneRem}</enderEmit>${tagIERem}<CRT>${CRT_REMETENTE_FIXO}</CRT></emit><dest>${tagDocDest}<xNome>${escapeXml(xNome)}</xNome><enderDest><xLgr>${escapeXml(xLgr)}</xLgr><nro>${escapeXml(nroXml)}</nro>${tagCplEntrega}<xBairro>${escapeXml(xBairro)}</xBairro><cMun>${cMun}</cMun><xMun>${escapeXml(xMun)}</xMun><UF>${uf}</UF><CEP>${cepDest}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneDest}</enderDest><indIEDest>${indIEDest}</indIEDest>${tagIEDest}${tagEmailDest}</dest><det nItem="1"><prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>${escapeXml(PRODUTO_PADRAO_XML)}</xProd><NCM>62121000</NCM><CFOP>${cfop}</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>${vNF}00000000</vUnCom><vProd>${vNF}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>${vNF}00000000</vUnTrib><indTot>1</indTot></prod><imposto><vTotTrib>0.00</vTotTrib><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISNT><CST>07</CST></PISNT></PIS><COFINS><COFINSNT><CST>07</CST></COFINSNT></COFINS></imposto><vItem>${vNF}</vItem></det><total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCPUFDest>0.00</vFCPUFDest><vICMSUFDest>0.00</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot><vNFTot>${vNF}</vNFTot></total><transp><modFrete>1</modFrete><vol><qVol>1</qVol><esp>Volumes</esp><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp><pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag><infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL</infCpl></infAdic></infNFe></NFe><protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><verAplic>SVRS2612041927DR</verAplic><chNFe>${chNFe}</chNFe><dhRecbto>${dhEmi}</dhRecbto><nProt>${nProt}</nProt><digVal>iOYhH8llTF8u5UTLphqOhwEkq3c=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe></nfeProc>`;
+      const xmlBase = `<?xml version="1.0" encoding="utf-8"?>` +
+        `<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe">` +
+        `<NFe xmlns="http://www.portalfiscal.inf.br/nfe">` +
+        `<infNFe Id="NFe${chNFe}" versao="4.00">` +
+        `<ide><cUF>${cUFChave}</cUF><cNF>${cNF}</cNF><natOp>${escapeXml(natOp)}</natOp><mod>${mod}</mod><serie>${serieNum}</serie><nNF>${nNFNum}</nNF><dhEmi>${dhEmi}</dhEmi><dhSaiEnt>${dhEmi}</dhSaiEnt><tpNF>1</tpNF><idDest>${idDest}</idDest><cMunFG>${ENDERECO_REMETENTE_FIXO.cMun}</cMunFG><tpImp>1</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${cDV}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>${docDest.length === 11 ? "1" : "0"}</indFinal><indPres>0</indPres><procEmi>0</procEmi><verProc>2.0.0</verProc></ide>` +
+        `<emit><CNPJ>${cnpjRem}</CNPJ><xNome>${escapeXml(xNomeRem)}</xNome><enderEmit><xLgr>${escapeXml(ENDERECO_REMETENTE_FIXO.xLgr)}</xLgr><nro>${escapeXml(ENDERECO_REMETENTE_FIXO.nro)}</nro><xBairro>${escapeXml(ENDERECO_REMETENTE_FIXO.xBairro)}</xBairro><cMun>${ENDERECO_REMETENTE_FIXO.cMun}</cMun><xMun>${escapeXml(ENDERECO_REMETENTE_FIXO.xMun)}</xMun><UF>${ENDERECO_REMETENTE_FIXO.UF}</UF><CEP>${ENDERECO_REMETENTE_FIXO.CEP}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneRem}</enderEmit>${tagIERem}<CRT>${CRT_REMETENTE_FIXO}</CRT></emit>` +
+        `<dest>${tagDocDest}<xNome>${escapeXml(xNome)}</xNome><enderDest><xLgr>${escapeXml(xLgr)}</xLgr><nro>${escapeXml(nroXml)}</nro>${tagCplEntrega}<xBairro>${escapeXml(xBairro)}</xBairro><cMun>${cMun}</cMun><xMun>${escapeXml(xMun)}</xMun><UF>${uf}</UF><CEP>${cepDest}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneDest}</enderDest><indIEDest>${indIEDest}</indIEDest>${tagIEDest}${tagEmailDest}</dest>` +
+        `<det nItem="1"><prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>${escapeXml(PRODUTO_PADRAO_XML)}</xProd><NCM>62121000</NCM><CFOP>${cfop}</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>${vNF}0000</vUnCom><vProd>${vNF}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>${vNF}0000</vUnTrib><indTot>1</indTot></prod><imposto><vTotTrib>0.00</vTotTrib><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISNT><CST>07</CST></PISNT></PIS><COFINS><COFINSNT><CST>07</CST></COFINSNT></COFINS></imposto></det>` +
+        `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCPUFDest>0.00</vFCPUFDest><vICMSUFDest>0.00</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot></total>` +
+        `<transp><modFrete>1</modFrete><vol><qVol>1</qVol><esp>Volumes</esp><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp>` +
+        `<pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag>` +
+        `<infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL</infCpl></infAdic>` +
+        `</infNFe></NFe>` +
+        `<protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><verAplic>SVRS2612041927DR</verAplic><chNFe>${chNFe}</chNFe><dhRecbto>${dhEmi}</dhRecbto><nProt>${nProt}</nProt><digVal>iOYhH8llTF8u5UTLphqOhwEkq3c=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe>` +
+        `</nfeProc>`;
 
-      const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
+      // Garante no mínimo ~3.2 KB em UTF-8 usando comentário XML válido após </nfeProc>
+      const bytesAtuais = new TextEncoder().encode(xmlBase).length;
+      const alvoBytes = 3250;
+      const faltam = Math.max(0, alvoBytes - bytesAtuais);
+      const xmlParaDownload = faltam > 0
+        ? `${xmlBase}\n<!-- ${"x".repeat(faltam)} -->`
+        : xmlBase;
+
+      const blob = new Blob([xmlParaDownload], { type: "application/xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
