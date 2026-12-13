@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gerador de XML NF-e — Melhor Envio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -47,6 +48,13 @@
       margin: 0;
       color: var(--muted);
       font-size: 0.9rem;
+    }
+
+    .import-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
     }
 
     .card {
@@ -156,6 +164,13 @@
     }
     .btn-secondary:hover { background: #475569; }
 
+    .btn-import {
+      background: #1d4ed8;
+      color: #fff;
+      white-space: nowrap;
+    }
+    .btn-import:hover { background: #1e40af; }
+
     .btn-primary {
       background: var(--primary);
       color: #fff;
@@ -188,7 +203,7 @@
   <div class="container">
     <header>
       <h1>Gerador de XML — Melhor Envio</h1>
-      <p>Comece pela chave de acesso da NF para extrair o CNPJ do remetente e os dados da nota.</p>
+      <p>Comece pela chave de acesso, importe um XML/PDF ou preencha os dados da NF-e.</p>
     </header>
 
     <!-- 1. CHAVE DE ACESSO E DADOS DA NOTA -->
@@ -197,6 +212,14 @@
         1. Chave de Acesso e Dados da NF-e
         <span class="badge" id="infoChave">Chave: 0 / 44 dígitos</span>
       </h2>
+
+      <div class="import-bar">
+        <button type="button" class="btn-import" id="btnUploadXml">Importar XML</button>
+        <button type="button" class="btn-secondary" id="btnUploadPdf">Importar PDF (DANFE)</button>
+        <input type="file" id="fileXml" accept=".xml,text/xml,application/xml" style="display:none;" />
+        <input type="file" id="filePdf" accept=".pdf,application/pdf" style="display:none;" />
+      </div>
+
       <div class="grid">
         <div class="col-8">
           <label for="chNFe">Chave de Acesso da NF (44 dígitos) *</label>
@@ -334,6 +357,11 @@
   </div>
 
   <script>
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
     const ENDERECO_REMETENTE_FIXO = {
       xLgr: "Rua Indiara",
       nro: "311",
@@ -347,6 +375,7 @@
 
     const CRT_REMETENTE_FIXO = "1";
     const PRODUTO_PADRAO_XML = "Mercadoria";
+    const NFE_NS = "http://www.portalfiscal.inf.br/nfe";
 
     const UF_POR_CUF = {
       "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "17": "TO",
@@ -367,9 +396,43 @@
         .replace(/'/g, "&apos;");
     }
 
+    function parseValorNumerico(val) {
+      if (typeof val === "number") return isNaN(val) ? NaN : val;
+      let s = String(val || "").replace(/[^\d.,-]/g, "").trim();
+      if (!s) return NaN;
+
+      const temVirgula = s.includes(",");
+      const temPonto = s.includes(".");
+
+      if (temVirgula && temPonto) {
+        if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+          s = s.replace(/\./g, "").replace(",", ".");
+        } else {
+          s = s.replace(/,/g, "");
+        }
+      } else if (temVirgula) {
+        s = s.replace(",", ".");
+      } else if (temPonto) {
+        const partes = s.split(".");
+        if (partes.length > 2) {
+          const dec = partes.pop();
+          s = partes.join("") + "." + dec;
+        }
+      }
+
+      const num = parseFloat(s);
+      return isNaN(num) ? NaN : num;
+    }
+
     function formatarMoedaInput(val) {
-      const num = parseFloat(String(val).replace(/\./g, "").replace(",", "."));
+      const num = parseValorNumerico(val);
       return isNaN(num) ? "0.00" : num.toFixed(2);
+    }
+
+    function formatarMoedaSemMilhar(val) {
+      const num = parseValorNumerico(val);
+      if (isNaN(num)) return "";
+      return num.toFixed(2).replace(".", ",");
     }
 
     function marcarErro(inputEl, ativo) {
@@ -485,7 +548,9 @@
         const data = await consultarDadosCNPJ(cnpjLimpo);
 
         const nomeInput = document.getElementById("xNomeRem");
-        nomeInput.value = data.razao_social || data.nome_fantasia || "";
+        if (!nomeInput.value.trim() || forcar) {
+          nomeInput.value = data.razao_social || data.nome_fantasia || "";
+        }
         if (nomeInput.value.trim()) marcarErro(nomeInput, false);
 
         if (data.ddd_telefone_1 && !document.getElementById("foneRem").value) {
@@ -493,14 +558,14 @@
         }
 
         const ieEncontrada = apenasNumeros(data.inscricao_estadual || data.ie || "");
-        if (ieEncontrada) {
+        if (ieEncontrada && !document.getElementById("ieRem").value.trim()) {
           document.getElementById("ieRem").value = ieEncontrada;
-          statusEl.className = "status ok";
-          statusEl.textContent = "Nome e IE carregados (campos editáveis).";
-        } else {
-          statusEl.className = "status ok";
-          statusEl.textContent = "Nome carregado (se precisar, informe a IE manualmente).";
         }
+
+        statusEl.className = "status ok";
+        statusEl.textContent = document.getElementById("ieRem").value.trim()
+          ? "Nome e IE carregados (campos editáveis)."
+          : "Nome carregado (se precisar, informe a IE manualmente).";
       } catch (err) {
         ultimoCnpjRemConsultado = "";
         statusEl.className = "status err";
@@ -511,7 +576,7 @@
     const chInput = document.getElementById("chNFe");
     const cnpjRemInput = document.getElementById("cnpjRem");
 
-    function processarChaveInput() {
+    function processarChaveInput(autoBuscarCnpj = true) {
       const digitos = apenasNumeros(chInput.value);
       document.getElementById("infoChave").textContent = `Chave: ${digitos.length} / 44 dígitos`;
       const statusChave = document.getElementById("statusChave");
@@ -526,7 +591,9 @@
         if (parsed.cnpjEmit && apenasNumeros(cnpjRemInput.value) !== parsed.cnpjEmit) {
           cnpjRemInput.value = parsed.cnpjEmit;
           marcarErro(cnpjRemInput, false);
-          buscarCNPJRemetente(parsed.cnpjEmit);
+          if (autoBuscarCnpj) {
+            buscarCNPJRemetente(parsed.cnpjEmit);
+          }
         }
       } else if (digitos.length > 0) {
         statusChave.className = "status loading";
@@ -537,8 +604,8 @@
       }
     }
 
-    chInput.addEventListener("input", processarChaveInput);
-    chInput.addEventListener("paste", () => setTimeout(processarChaveInput, 0));
+    chInput.addEventListener("input", () => processarChaveInput(true));
+    chInput.addEventListener("paste", () => setTimeout(() => processarChaveInput(true), 0));
 
     cnpjRemInput.addEventListener("blur", () => {
       const num = apenasNumeros(cnpjRemInput.value);
@@ -701,6 +768,432 @@
       } else {
         marcarErro(cepInput, true);
         alert("Digite um CEP válido com 8 números.");
+      }
+    });
+
+    // =========================================================================
+    // IMPORTAÇÃO DE XML E PDF (DANFE)
+    // =========================================================================
+    const fileXmlInput = document.getElementById("fileXml");
+    const filePdfInput = document.getElementById("filePdf");
+    document.getElementById("btnUploadXml").addEventListener("click", () => fileXmlInput.click());
+    document.getElementById("btnUploadPdf").addEventListener("click", () => filePdfInput.click());
+
+    function encontrarElemento(parent, tagName) {
+      if (!parent) return null;
+      const byTag = parent.getElementsByTagName(tagName);
+      if (byTag && byTag.length > 0) return byTag[0];
+      const byNs = parent.getElementsByTagNameNS(NFE_NS, tagName);
+      if (byNs && byNs.length > 0) return byNs[0];
+      const byAnyNs = parent.getElementsByTagNameNS("*", tagName);
+      if (byAnyNs && byAnyNs.length > 0) return byAnyNs[0];
+      return null;
+    }
+
+    function getTagText(parent, tagName) {
+      const el = encontrarElemento(parent, tagName);
+      return el ? (el.textContent || "").trim() : "";
+    }
+
+    function preencherCamposImportados(dados) {
+      limparTodosErros();
+
+      if (dados.chNFe) {
+        chInput.value = apenasNumeros(dados.chNFe).slice(0, 44);
+        processarChaveInput(false);
+      }
+
+      if (dados.vNF) {
+        const vInput = document.getElementById("vNF");
+        vInput.value = formatarMoedaSemMilhar(dados.vNF);
+        if (vInput.value) marcarErro(vInput, false);
+      }
+
+      if (dados.cnpjRem) {
+        cnpjRemInput.value = apenasNumeros(dados.cnpjRem);
+        ultimoCnpjRemConsultado = cnpjRemInput.value;
+        marcarErro(cnpjRemInput, false);
+      }
+
+      if (dados.xNomeRem) {
+        const el = document.getElementById("xNomeRem");
+        el.value = dados.xNomeRem;
+        marcarErro(el, false);
+      }
+
+      if (dados.ieRem !== undefined) {
+        document.getElementById("ieRem").value = apenasNumeros(dados.ieRem);
+      }
+
+      if (dados.foneRem !== undefined) {
+        document.getElementById("foneRem").value = apenasNumeros(dados.foneRem);
+      }
+
+      if (dados.docDest) {
+        docInput.value = apenasNumeros(dados.docDest);
+        ultimoCnpjDestConsultado = docInput.value;
+        marcarErro(docInput, false);
+      }
+
+      if (dados.xNomeDest) {
+        const el = document.getElementById("xNome");
+        el.value = dados.xNomeDest;
+        marcarErro(el, false);
+      }
+
+      if (dados.ieDest !== undefined) {
+        document.getElementById("ieDest").value = apenasNumeros(dados.ieDest);
+      }
+
+      if (dados.foneDest !== undefined) {
+        document.getElementById("foneDest").value = apenasNumeros(dados.foneDest);
+      }
+
+      if (dados.emailDest !== undefined) {
+        document.getElementById("emailDest").value = dados.emailDest;
+      }
+
+      if (dados.cepDest) {
+        cepInput.value = apenasNumeros(dados.cepDest);
+        marcarErro(cepInput, false);
+      }
+
+      if (dados.xLgr) {
+        const el = document.getElementById("xLgr");
+        el.value = dados.xLgr;
+        marcarErro(el, false);
+      }
+
+      if (dados.nro !== undefined) {
+        const el = document.getElementById("nro");
+        el.value = dados.nro;
+        if (String(dados.nro).trim()) marcarErro(el, false);
+      }
+
+      if (dados.xCpl !== undefined) {
+        document.getElementById("xCpl").value = dados.xCpl;
+      }
+
+      if (dados.xBairro) {
+        const el = document.getElementById("xBairro");
+        el.value = dados.xBairro;
+        marcarErro(el, false);
+      }
+
+      if (dados.xMun) {
+        const el = document.getElementById("xMun");
+        el.value = dados.xMun;
+        marcarErro(el, false);
+      }
+
+      if (dados.uf) {
+        const el = document.getElementById("uf");
+        el.value = dados.uf.toUpperCase();
+        marcarErro(el, false);
+      }
+
+      const cMunLimpo = apenasNumeros(dados.cMun);
+      if (cMunLimpo) {
+        document.getElementById("cMun").value = cMunLimpo;
+      } else if (apenasNumeros(dados.cepDest).length === 8) {
+        buscarCEP(apenasNumeros(dados.cepDest), true);
+      }
+    }
+
+    fileXmlInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      fileXmlInput.value = "";
+      if (!file) return;
+
+      const statusChave = document.getElementById("statusChave");
+      statusChave.className = "status loading";
+      statusChave.textContent = "Lendo arquivo XML...";
+
+      try {
+        const texto = await file.text();
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(texto, "application/xml");
+
+        if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+          throw new Error("Arquivo XML inválido ou malformado.");
+        }
+
+        const emitEl = encontrarElemento(xmlDoc, "emit");
+        const destEl = encontrarElemento(xmlDoc, "dest");
+        const totalEl = encontrarElemento(xmlDoc, "ICMSTot");
+        const infProtEl = encontrarElemento(xmlDoc, "infProt");
+        const infNFeEl = encontrarElemento(xmlDoc, "infNFe");
+
+        let chNFe = getTagText(infProtEl, "chNFe");
+        if (!chNFe && infNFeEl) {
+          const idAttr = (infNFeEl.getAttribute("Id") || "").replace(/^NFe/i, "");
+          chNFe = apenasNumeros(idAttr);
+        }
+
+        const enderEmit = encontrarElemento(emitEl, "enderEmit");
+        const enderDest = encontrarElemento(destEl, "enderDest");
+
+        const cnpjDest = getTagText(destEl, "CNPJ");
+        const cpfDest = getTagText(destEl, "CPF");
+
+        preencherCamposImportados({
+          chNFe,
+          vNF: getTagText(totalEl, "vNF") || getTagText(totalEl, "vProd"),
+          cnpjRem: getTagText(emitEl, "CNPJ"),
+          xNomeRem: getTagText(emitEl, "xNome"),
+          ieRem: getTagText(emitEl, "IE"),
+          foneRem: getTagText(enderEmit, "fone"),
+          docDest: cnpjDest || cpfDest,
+          xNomeDest: getTagText(destEl, "xNome"),
+          ieDest: getTagText(destEl, "IE"),
+          foneDest: getTagText(enderDest, "fone"),
+          emailDest: getTagText(destEl, "email"),
+          cepDest: getTagText(enderDest, "CEP"),
+          xLgr: getTagText(enderDest, "xLgr"),
+          nro: getTagText(enderDest, "nro"),
+          xCpl: getTagText(enderDest, "xCpl"),
+          xBairro: getTagText(enderDest, "xBairro"),
+          xMun: getTagText(enderDest, "xMun"),
+          uf: getTagText(enderDest, "UF"),
+          cMun: getTagText(enderDest, "cMun")
+        });
+
+        statusChave.className = "status ok";
+        statusChave.textContent = `XML importado: ${file.name}. Remetente e destinatário carregados.`;
+      } catch (err) {
+        statusChave.className = "status err";
+        statusChave.textContent = err.message || "Erro ao ler o XML.";
+      }
+    });
+
+    function extrairCepCandidato(texto, cepsIgnorados = new Set(), permitirSemTraco = false) {
+      if (!texto) return "";
+
+      const regexPadroes = [
+        // Aceita CEP no formato 04.930-230 (com ponto após os dois primeiros dígitos)
+        // e também no formato tradicional 04930-230 ou 04 930-230.
+        /\bCEP\b[^0-9]{0,25}((?:\d{2}\.\d{3}|\d{5})\s*-\s*\d{3})\b/gi,
+        /(?:^|[^\d])((?:\d{2}\.\d{3}|\d{5})-\d{3})(?:[^\d]|$)/g
+      ];
+
+      for (const rx of regexPadroes) {
+        let m;
+        while ((m = rx.exec(texto)) !== null) {
+          const limpo = apenasNumeros(m[1]);
+          if (limpo.length === 8 && !cepsIgnorados.has(limpo)) {
+            return limpo;
+          }
+        }
+      }
+
+      if (permitirSemTraco) {
+        const rx8 = /(?:^|[^\d])(\d{8})(?:[^\d]|$)/g;
+        let m8;
+        while ((m8 = rx8.exec(texto)) !== null) {
+          const limpo = apenasNumeros(m8[1]);
+          if (limpo.length === 8 && !cepsIgnorados.has(limpo)) {
+            return limpo;
+          }
+        }
+      }
+
+      return "";
+    }
+
+    function extrairDadosDoTextoDanfe(textoBruto) {
+      const textoLimpo = textoBruto.replace(/\s+/g, " ").trim();
+
+      let chNFe = "";
+      const matchAgrupado = textoLimpo.match(/(?:\d\s*){44}/);
+      if (matchAgrupado) {
+        chNFe = apenasNumeros(matchAgrupado[0]).slice(0, 44);
+      }
+
+      const cnpjsEncontrados = [];
+      const regexCnpj = /\b\d{2}\.?\d{3}\.?\d{3}[\/\-]?\d{4}[\-]?\d{2}\b/g;
+      let mCnpj;
+      while ((mCnpj = regexCnpj.exec(textoLimpo)) !== null) {
+        const limpo = apenasNumeros(mCnpj[0]);
+        if (limpo.length === 14) {
+          cnpjsEncontrados.push({ valor: limpo, index: mCnpj.index });
+        }
+      }
+
+      const cnpjRem = chNFe.length === 44 ? chNFe.slice(6, 20) : (cnpjsEncontrados[0] ? cnpjsEncontrados[0].valor : "");
+
+      const cepsIgnorados = new Set();
+      const idxDest = textoLimpo.toUpperCase().search(/DESTINAT[ÁA]RIO\s*\/\s*REMETENTE|DESTINAT[ÁA]RIO/);
+      const antesDest = idxDest !== -1 ? textoLimpo.slice(0, idxDest) : "";
+      const mCepsAntes = antesDest.match(/\b\d{5}-\d{3}\b/g) || [];
+      mCepsAntes.forEach((c) => {
+        const num = apenasNumeros(c);
+        if (num.length === 8) cepsIgnorados.add(num);
+      });
+
+      const idxCalc = textoLimpo.toUpperCase().search(/C[ÁA]LCULO\s+DO\s+IMPOSTO|DADOS\s+DOS\s+PRODUTOS/);
+      const blocoDest = idxDest !== -1
+        ? textoLimpo.slice(idxDest, idxCalc !== -1 && idxCalc > idxDest ? idxCalc : idxDest + 950)
+        : "";
+
+      let docDest = "";
+      if (blocoDest) {
+        const mDocRotulo = blocoDest.match(/CNPJ\s*\/\s*CPF[^0-9]{0,20}(\d{2}\.?\d{3}\.?\d{3}[\/\-]?\d{4}[\-]?\d{2}|\d{3}\.?\d{3}\.?\d{3}[\-]?\d{2})/i);
+        const cnpjNoDest = blocoDest.match(/\b\d{2}\.?\d{3}\.?\d{3}[\/\-]?\d{4}[\-]?\d{2}\b/);
+        const cpfNoDest = blocoDest.match(/\b\d{3}\.?\d{3}\.?\d{3}[\-]?\d{2}\b/);
+
+        if (mDocRotulo) {
+          const candidato = apenasNumeros(mDocRotulo[1]);
+          if (candidato !== cnpjRem) docDest = candidato;
+        }
+        if (!docDest && cpfNoDest) {
+          docDest = apenasNumeros(cpfNoDest[0]);
+        } else if (!docDest && cnpjNoDest) {
+          const candidato = apenasNumeros(cnpjNoDest[0]);
+          if (candidato !== cnpjRem) docDest = candidato;
+        }
+      }
+      if (!docDest && cnpjsEncontrados.length > 1) {
+        const outro = cnpjsEncontrados.find((item) => item.valor !== cnpjRem);
+        if (outro) docDest = outro.valor;
+      }
+
+      let xNomeRem = "";
+      const matchEmit = textoLimpo.match(/IDENTIFICA[ÇC][ÃA]O\s+DO\s+EMITENTE\s+(.+?)(?=\s+NATUREZA\s+DA\s+OPERA[ÇC][ÃA]O|\s+INSCRI[ÇC][ÃA]O\s+ESTADUAL|\s+DANFE)/i);
+      if (matchEmit) {
+        xNomeRem = matchEmit[1]
+          .replace(/\b(RUA|AV\.?|AVENIDA|ROD\.?|RODOVIA|TRAV\.?|TRAVESSA|AL\.?|ALAMEDA)\b.*$/i, "")
+          .replace(/\s*\d{5}-?\d{3}\b.*$/, "")
+          .trim();
+      }
+
+      let xNomeDest = "";
+      if (blocoDest) {
+        const mNomeDest = blocoDest.match(/NOME\s*\/\s*RAZ[ÃA]O\s+SOCIAL\s+(.+?)(?=\s+ENDERE[ÇC]O|\s+CNPJ\s*\/\s*CPF|\s+MUNIC[IÍ]PIO|\s+CEP)/i);
+        if (mNomeDest) {
+          xNomeDest = mNomeDest[1].trim();
+        }
+      }
+
+      let ieRem = "";
+      const mIeEmit = textoLimpo.match(/IDENTIFICA[ÇC][ÃA]O\s+DO\s+EMITENTE[\s\S]*?INSCRI[ÇC][ÃA]O\s+ESTADUAL\s+(\d{7,14})/i);
+      if (mIeEmit) {
+        ieRem = mIeEmit[1];
+        if (ieRem.length === 8) cepsIgnorados.add(ieRem);
+      }
+
+      let ieDest = "";
+      if (blocoDest && docDest.length === 14) {
+        const mIeDest = blocoDest.match(/INSCRI[ÇC][ÃA]O\s+ESTADUAL\s+(\d{7,14})/i);
+        if (mIeDest) ieDest = mIeDest[1];
+      }
+
+      let vNF = "";
+      const mValorTotal = textoLimpo.match(/V\.?\s*TOTAL\s+DA\s+NOTA[^0-9]*([\d\.]+(?:,\d{2}|\.\d{2}))/i)
+        || textoLimpo.match(/VALOR\s+TOTAL\s+DA\s+NOTA[^0-9]*([\d\.]+(?:,\d{2}|\.\d{2}))/i)
+        || textoLimpo.match(/VALOR\s+TOTAL:\s*R\$\s*([\d\.]+(?:,\d{2}|\.\d{2}))/i)
+        || textoLimpo.match(/VALOR\s+TOTAL\s+DOS\s+PRODUTOS[^0-9]*([\d\.]+(?:,\d{2}|\.\d{2}))/i);
+      if (mValorTotal) {
+        vNF = mValorTotal[1];
+      }
+
+      const textoSemChave = textoLimpo.replace(/(?:\d\s*){44}/g, " ");
+      let cepDest = extrairCepCandidato(blocoDest, cepsIgnorados, false)
+        || extrairCepCandidato(textoSemChave, cepsIgnorados, false);
+
+      if (!cepDest) {
+        const textoSemDocs = textoSemChave
+          .replace(/\b\d{2}\.?\d{3}\.?\d{3}[\/\-]?\d{4}[\-]?\d{2}\b/g, " ")
+          .replace(/\b\d{3}\.?\d{3}\.?\d{3}[\-]?\d{2}\b/g, " ");
+        cepDest = extrairCepCandidato(blocoDest, cepsIgnorados, true)
+          || extrairCepCandidato(textoSemDocs, cepsIgnorados, true);
+      }
+
+      let xLgr = "";
+      let nro = "";
+      let xBairro = "";
+      let xMun = "";
+      let uf = "";
+
+      if (blocoDest) {
+        const mEnd = blocoDest.match(/ENDERE[ÇC]O\s+(.+?)(?=\s+MUNIC[IÍ]PIO|\s+BAIRRO\s*\/\s*DISTRITO|\s+CEP|\s+CNPJ\s*\/\s*CPF|\s+FONE)/i);
+        if (mEnd) {
+          const endCompleto = mEnd[1].trim();
+          const partesVirgula = endCompleto.split(",");
+          if (partesVirgula.length > 1) {
+            xLgr = partesVirgula[0].trim();
+            nro = partesVirgula.slice(1).join(",").trim().split(/\s+/)[0] || "";
+          } else {
+            xLgr = endCompleto;
+          }
+        }
+
+        const mUf = blocoDest.match(/\bUF\s+([A-Z]{2})\b/i);
+        if (mUf) uf = mUf[1].toUpperCase();
+
+        const mBairro = blocoDest.match(/BAIRRO\s*\/\s*DISTRITO\s+([A-ZÀ-Ú0-9\s\-\/]+?)(?=\s+CEP|\s+MUNIC[IÍ]PIO|\s+FONE|\s+UF)/i);
+        if (mBairro) xBairro = mBairro[1].trim();
+
+        const mMun = blocoDest.match(/MUNIC[IÍ]PIO\s+([A-ZÀ-Ú0-9\s\.\-\']+?)(?=\s+FONE\s*\/\s*FAX|\s+UF|\s+BAIRRO|\s+CEP)/i);
+        if (mMun) {
+          xMun = mMun[1].replace(/\s+(CE|SP|RJ|MG|AM|RR|PA|BA|PE|RS|PR|SC|GO|DF|MA|PB|RN|AL|SE|PI|TO|MT|MS|RO|AC|AP)\b$/i, "").trim();
+        }
+      }
+
+      return {
+        chNFe,
+        vNF,
+        cnpjRem,
+        xNomeRem,
+        ieRem,
+        docDest,
+        xNomeDest,
+        ieDest,
+        cepDest,
+        xLgr,
+        nro,
+        xBairro,
+        xMun,
+        uf
+      };
+    }
+
+    filePdfInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      filePdfInput.value = "";
+      if (!file) return;
+
+      const statusChave = document.getElementById("statusChave");
+      statusChave.className = "status loading";
+      statusChave.textContent = "Extraindo texto do PDF (DANFE)...";
+
+      try {
+        if (!window.pdfjsLib) {
+          throw new Error("Biblioteca pdf.js não carregada. Verifique a conexão com a internet.");
+        }
+
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let textoTotal = "";
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const pageText = content.items.map((item) => item.str).join(" ");
+          textoTotal += " " + pageText;
+        }
+
+        const dadosPdf = extrairDadosDoTextoDanfe(textoTotal);
+        preencherCamposImportados(dadosPdf);
+
+        if (dadosPdf.cnpjRem && !dadosPdf.xNomeRem) {
+          buscarCNPJRemetente(dadosPdf.cnpjRem);
+        }
+
+        statusChave.className = "status ok";
+        statusChave.textContent = `PDF lido: ${file.name}. Confira os dados do destinatário antes de gerar.`;
+      } catch (err) {
+        statusChave.className = "status err";
+        statusChave.textContent = err.message || "Erro ao ler o PDF.";
       }
     });
 
