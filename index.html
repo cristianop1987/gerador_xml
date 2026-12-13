@@ -15,6 +15,7 @@
       --primary-hover: #2563eb;
       --success: #10b981;
       --warning: #f59e0b;
+      --danger: #ef4444;
     }
 
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -103,6 +104,7 @@
       color: var(--muted);
       margin-bottom: 5px;
       font-weight: 600;
+      transition: color 0.2s;
     }
 
     input, select {
@@ -114,11 +116,20 @@
       color: var(--text);
       font-size: 0.95rem;
       outline: none;
-      transition: border-color 0.2s;
+      transition: border-color 0.2s, background 0.2s;
     }
 
     input:focus, select:focus {
       border-color: var(--primary);
+    }
+
+    .campo-erro {
+      border-color: var(--danger) !important;
+      background: rgba(239, 68, 68, 0.08) !important;
+    }
+
+    .label-erro {
+      color: #f87171 !important;
     }
 
     .input-group {
@@ -292,7 +303,7 @@
 
         <div class="col-2">
           <label for="nro">Número *</label>
-          <input type="text" id="nro" value="S/N" required />
+          <input type="text" id="nro" placeholder="Nº" required />
         </div>
 
         <div class="col-4">
@@ -361,8 +372,28 @@
       return isNaN(num) ? "0.00" : num.toFixed(2);
     }
 
-    // Extrai campos da chave de acesso de 44 dígitos:
-    // cUF(0..1), AAMM(2..5), CNPJ(6..19), mod(20..21), serie(22..24), nNF(25..33), tpEmis(34), cNF(35..42), cDV(43)
+    function marcarErro(inputEl, ativo) {
+      if (!inputEl) return;
+      const labelEl = document.querySelector(`label[for="${inputEl.id}"]`);
+      if (ativo) {
+        inputEl.classList.add("campo-erro");
+        if (labelEl) labelEl.classList.add("label-erro");
+      } else {
+        inputEl.classList.remove("campo-erro");
+        if (labelEl) labelEl.classList.remove("label-erro");
+      }
+    }
+
+    function limparTodosErros() {
+      document.querySelectorAll(".campo-erro").forEach((el) => el.classList.remove("campo-erro"));
+      document.querySelectorAll(".label-erro").forEach((el) => el.classList.remove("label-erro"));
+    }
+
+    document.querySelectorAll("input, select").forEach((el) => {
+      el.addEventListener("input", () => marcarErro(el, false));
+      el.addEventListener("change", () => marcarErro(el, false));
+    });
+
     function parseChaveAcesso(chaveRaw) {
       const ch = apenasNumeros(chaveRaw);
       if (ch.length !== 44) return null;
@@ -408,7 +439,7 @@
             email: data.email || "",
             cep: data.cep || "",
             logradouro: data.logradouro || "",
-            numero: data.numero || "S/N",
+            numero: data.numero || "",
             complemento: data.complemento || "",
             bairro: data.bairro || "",
             municipio: data.municipio || "",
@@ -453,7 +484,10 @@
       try {
         const data = await consultarDadosCNPJ(cnpjLimpo);
 
-        document.getElementById("xNomeRem").value = data.razao_social || data.nome_fantasia || "";
+        const nomeInput = document.getElementById("xNomeRem");
+        nomeInput.value = data.razao_social || data.nome_fantasia || "";
+        if (nomeInput.value.trim()) marcarErro(nomeInput, false);
+
         if (data.ddd_telefone_1 && !document.getElementById("foneRem").value) {
           document.getElementById("foneRem").value = apenasNumeros(data.ddd_telefone_1);
         }
@@ -483,6 +517,7 @@
       const statusChave = document.getElementById("statusChave");
 
       if (digitos.length === 44) {
+        marcarErro(chInput, false);
         const parsed = parseChaveAcesso(digitos);
         const ufTexto = parsed.ufChave ? ` (${parsed.ufChave})` : "";
         statusChave.className = "status ok";
@@ -490,6 +525,7 @@
 
         if (parsed.cnpjEmit && apenasNumeros(cnpjRemInput.value) !== parsed.cnpjEmit) {
           cnpjRemInput.value = parsed.cnpjEmit;
+          marcarErro(cnpjRemInput, false);
           buscarCNPJRemetente(parsed.cnpjEmit);
         }
       } else if (digitos.length > 0) {
@@ -516,6 +552,7 @@
       if (num.length === 14) {
         buscarCNPJRemetente(num, true);
       } else {
+        marcarErro(cnpjRemInput, true);
         alert("Digite um CNPJ válido com 14 números para buscar.");
       }
     });
@@ -535,23 +572,31 @@
       try {
         const data = await consultarDadosCNPJ(cnpjLimpo);
 
-        document.getElementById("xNome").value = data.razao_social || data.nome_fantasia || "";
-        document.getElementById("foneDest").value = apenasNumeros(data.ddd_telefone_1 || "");
-        document.getElementById("emailDest").value = data.email || "";
+        const camposPreenchidos = [
+          ["xNome", data.razao_social || data.nome_fantasia || ""],
+          ["foneDest", apenasNumeros(data.ddd_telefone_1 || "")],
+          ["emailDest", data.email || ""],
+          ["cepDest", apenasNumeros(data.cep)],
+          ["xLgr", data.logradouro || ""],
+          ["nro", data.numero || ""],
+          ["xCpl", data.complemento || ""],
+          ["xBairro", data.bairro || ""],
+          ["xMun", data.municipio || ""],
+          ["uf", data.uf || ""]
+        ];
 
-        const cep = apenasNumeros(data.cep);
-        document.getElementById("cepDest").value = cep;
-        document.getElementById("xLgr").value = data.logradouro || "";
-        document.getElementById("nro").value = data.numero || "S/N";
-        document.getElementById("xCpl").value = data.complemento || "";
-        document.getElementById("xBairro").value = data.bairro || "";
-        document.getElementById("xMun").value = data.municipio || "";
-        document.getElementById("uf").value = data.uf || "";
+        camposPreenchidos.forEach(([id, valor]) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = valor;
+            if (String(valor).trim()) marcarErro(el, false);
+          }
+        });
 
         if (data.codigo_municipio_ibge) {
           document.getElementById("cMun").value = String(data.codigo_municipio_ibge);
-        } else if (cep.length === 8) {
-          await buscarCEP(cep, true);
+        } else if (apenasNumeros(data.cep).length === 8) {
+          await buscarCEP(apenasNumeros(data.cep), true);
         }
 
         statusEl.className = "status ok";
@@ -577,10 +622,19 @@
         if (data.erro) throw new Error("CEP não encontrado.");
 
         if (!silencioso || !document.getElementById("xLgr").value) {
-          document.getElementById("xLgr").value = data.logradouro || "";
-          document.getElementById("xBairro").value = data.bairro || "";
-          document.getElementById("xMun").value = data.localidade || "";
-          document.getElementById("uf").value = data.uf || "";
+          const updates = [
+            ["xLgr", data.logradouro || ""],
+            ["xBairro", data.bairro || ""],
+            ["xMun", data.localidade || ""],
+            ["uf", data.uf || ""]
+          ];
+          updates.forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.value = val;
+              if (String(val).trim()) marcarErro(el, false);
+            }
+          });
           if (data.complemento && !document.getElementById("xCpl").value) {
             document.getElementById("xCpl").value = data.complemento;
           }
@@ -627,6 +681,7 @@
       if (num.length === 14) {
         buscarCNPJ(num, true);
       } else {
+        marcarErro(docInput, true);
         alert("Digite um CNPJ válido com 14 números para buscar.");
       }
     });
@@ -644,23 +699,24 @@
       if (num.length === 8) {
         buscarCEP(num);
       } else {
+        marcarErro(cepInput, true);
         alert("Digite um CEP válido com 8 números.");
       }
     });
 
     function limparFormulario() {
+      limparTodosErros();
       const idsLimpar = [
         "chNFe", "vNF",
         "cnpjRem", "xNomeRem", "ieRem", "foneRem",
         "docDest", "xNome", "ieDest", "foneDest", "emailDest",
-        "cepDest", "xLgr", "xCpl", "xBairro", "xMun", "uf"
+        "cepDest", "xLgr", "nro", "xCpl", "xBairro", "xMun", "uf"
       ];
       idsLimpar.forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = "";
       });
 
-      document.getElementById("nro").value = "S/N";
       document.getElementById("cMun").value = "2304400";
       document.getElementById("infoChave").textContent = "Chave: 0 / 44 dígitos";
 
@@ -678,46 +734,69 @@
     }
 
     document.getElementById("btnGerar").addEventListener("click", () => {
+      limparTodosErros();
+
+      const vNFInput = document.getElementById("vNF");
+      const xNomeRemInput = document.getElementById("xNomeRem");
+      const xNomeInput = document.getElementById("xNome");
+      const xLgrInput = document.getElementById("xLgr");
+      const nroInput = document.getElementById("nro");
+      const xBairroInput = document.getElementById("xBairro");
+      const xMunInput = document.getElementById("xMun");
+      const ufInput = document.getElementById("uf");
+
       const parsedChave = parseChaveAcesso(chInput.value);
-      const vNF = formatarMoedaInput(document.getElementById("vNF").value);
+      const vNF = formatarMoedaInput(vNFInput.value);
 
       const cnpjRem = apenasNumeros(cnpjRemInput.value);
-      const xNomeRem = document.getElementById("xNomeRem").value.trim();
+      const xNomeRem = xNomeRemInput.value.trim();
       const ieRem = apenasNumeros(document.getElementById("ieRem").value);
       const foneRem = apenasNumeros(document.getElementById("foneRem").value);
 
-      const docDest = apenasNumeros(document.getElementById("docDest").value);
-      const xNome = document.getElementById("xNome").value.trim();
+      const docDest = apenasNumeros(docInput.value);
+      const xNome = xNomeInput.value.trim();
       const ieDest = apenasNumeros(document.getElementById("ieDest").value);
       const foneDest = apenasNumeros(document.getElementById("foneDest").value);
       const emailDest = document.getElementById("emailDest").value.trim();
 
-      const cepDest = apenasNumeros(document.getElementById("cepDest").value);
-      const xLgr = document.getElementById("xLgr").value.trim();
-      const nro = document.getElementById("nro").value.trim() || "S/N";
+      const cepDest = apenasNumeros(cepInput.value);
+      const xLgr = xLgrInput.value.trim();
+      const nroDigitado = nroInput.value.trim();
+      const nroXml = nroDigitado || "S/N";
       const xCpl = document.getElementById("xCpl").value.trim();
-      const xBairro = document.getElementById("xBairro").value.trim();
-      const xMun = document.getElementById("xMun").value.trim();
-      const uf = document.getElementById("uf").value.trim().toUpperCase();
+      const xBairro = xBairroInput.value.trim();
+      const xMun = xMunInput.value.trim();
+      const uf = ufInput.value.trim().toUpperCase();
       const cMun = apenasNumeros(document.getElementById("cMun").value) || "9999999";
 
-      if (!parsedChave) {
-        alert("Informe uma Chave de Acesso da NF válida com exatamente 44 dígitos.");
-        return;
+      let temErro = false;
+      let primeiroCampoErro = null;
+
+      function registrarErro(el) {
+        marcarErro(el, true);
+        if (!primeiroCampoErro) primeiroCampoErro = el;
+        temErro = true;
       }
 
-      if (cnpjRem.length !== 14 || !xNomeRem) {
-        alert("Informe o CNPJ (14 dígitos) e o Nome/Razão Social do remetente.");
-        return;
-      }
+      if (!parsedChave) registrarErro(chInput);
+      if (parseFloat(vNF) <= 0) registrarErro(vNFInput);
+      if (cnpjRem.length !== 14) registrarErro(cnpjRemInput);
+      if (!xNomeRem) registrarErro(xNomeRemInput);
+      if (docDest.length !== 11 && docDest.length !== 14) registrarErro(docInput);
+      if (!xNome) registrarErro(xNomeInput);
+      if (cepDest.length !== 8) registrarErro(cepInput);
+      if (!xLgr) registrarErro(xLgrInput);
+      if (!nroDigitado) registrarErro(nroInput);
+      if (!xBairro) registrarErro(xBairroInput);
+      if (!xMun) registrarErro(xMunInput);
+      if (uf.length !== 2) registrarErro(ufInput);
 
-      if (parseFloat(vNF) <= 0 || !docDest || !xNome || cepDest.length !== 8 || !xLgr || !xMun || !uf) {
-        alert("Por favor, preencha todos os campos obrigatórios (*) corretamente.");
-        return;
-      }
-
-      if (docDest.length !== 11 && docDest.length !== 14) {
-        alert("O documento do destinatário deve ter 11 dígitos (CPF) ou 14 dígitos (CNPJ).");
+      if (temErro) {
+        if (primeiroCampoErro) {
+          primeiroCampoErro.scrollIntoView({ behavior: "smooth", block: "center" });
+          primeiroCampoErro.focus();
+        }
+        alert("Preencha os campos destacados em vermelho.");
         return;
       }
 
@@ -754,7 +833,7 @@
       const nProt = `2${cUFChave}${aamm.slice(0, 2)}${String(Math.floor(1000000000 + Math.random() * 9000000000))}`;
 
       const xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe"><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${chNFe}" versao="4.00"><ide><cUF>${cUFChave}</cUF><cNF>${cNF}</cNF><natOp>${escapeXml(natOp)}</natOp><mod>${mod}</mod><serie>${serieNum}</serie><nNF>${nNFNum}</nNF><dhEmi>${dhEmi}</dhEmi><dhSaiEnt>${dhEmi}</dhSaiEnt><tpNF>1</tpNF><idDest>${idDest}</idDest><cMunFG>${ENDERECO_REMETENTE_FIXO.cMun}</cMunFG><tpImp>1</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${cDV}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>${docDest.length === 11 ? "1" : "0"}</indFinal><indPres>0</indPres><procEmi>0</procEmi><verProc>2.0.0</verProc></ide><emit><CNPJ>${cnpjRem}</CNPJ><xNome>${escapeXml(xNomeRem)}</xNome><enderEmit><xLgr>${escapeXml(ENDERECO_REMETENTE_FIXO.xLgr)}</xLgr><nro>${escapeXml(ENDERECO_REMETENTE_FIXO.nro)}</nro><xBairro>${escapeXml(ENDERECO_REMETENTE_FIXO.xBairro)}</xBairro><cMun>${ENDERECO_REMETENTE_FIXO.cMun}</cMun><xMun>${escapeXml(ENDERECO_REMETENTE_FIXO.xMun)}</xMun><UF>${ENDERECO_REMETENTE_FIXO.UF}</UF><CEP>${ENDERECO_REMETENTE_FIXO.CEP}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneRem}</enderEmit>${tagIERem}<CRT>${CRT_REMETENTE_FIXO}</CRT></emit><dest>${tagDocDest}<xNome>${escapeXml(xNome)}</xNome><enderDest><xLgr>${escapeXml(xLgr)}</xLgr><nro>${escapeXml(nro)}</nro>${tagCplEntrega}<xBairro>${escapeXml(xBairro)}</xBairro><cMun>${cMun}</cMun><xMun>${escapeXml(xMun)}</xMun><UF>${uf}</UF><CEP>${cepDest}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneDest}</enderDest><indIEDest>${indIEDest}</indIEDest>${tagIEDest}${tagEmailDest}</dest><det nItem="1"><prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>${escapeXml(PRODUTO_PADRAO_XML)}</xProd><NCM>62121000</NCM><CFOP>${cfop}</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>${vNF}00000000</vUnCom><vProd>${vNF}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>${vNF}00000000</vUnTrib><indTot>1</indTot></prod><imposto><vTotTrib>0.00</vTotTrib><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISNT><CST>07</CST></PISNT></PIS><COFINS><COFINSNT><CST>07</CST></COFINSNT></COFINS></imposto><vItem>${vNF}</vItem></det><total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCPUFDest>0.00</vFCPUFDest><vICMSUFDest>0.00</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot><vNFTot>${vNF}</vNFTot></total><transp><modFrete>1</modFrete><vol><qVol>1</qVol><esp>Volumes</esp><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp><pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag><infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL</infCpl></infAdic></infNFe></NFe><protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><verAplic>SVRS2612041927DR</verAplic><chNFe>${chNFe}</chNFe><dhRecbto>${dhEmi}</dhRecbto><nProt>${nProt}</nProt><digVal>iOYhH8llTF8u5UTLphqOhwEkq3c=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe></nfeProc>`;
+<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe"><NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe${chNFe}" versao="4.00"><ide><cUF>${cUFChave}</cUF><cNF>${cNF}</cNF><natOp>${escapeXml(natOp)}</natOp><mod>${mod}</mod><serie>${serieNum}</serie><nNF>${nNFNum}</nNF><dhEmi>${dhEmi}</dhEmi><dhSaiEnt>${dhEmi}</dhSaiEnt><tpNF>1</tpNF><idDest>${idDest}</idDest><cMunFG>${ENDERECO_REMETENTE_FIXO.cMun}</cMunFG><tpImp>1</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${cDV}</cDV><tpAmb>1</tpAmb><finNFe>1</finNFe><indFinal>${docDest.length === 11 ? "1" : "0"}</indFinal><indPres>0</indPres><procEmi>0</procEmi><verProc>2.0.0</verProc></ide><emit><CNPJ>${cnpjRem}</CNPJ><xNome>${escapeXml(xNomeRem)}</xNome><enderEmit><xLgr>${escapeXml(ENDERECO_REMETENTE_FIXO.xLgr)}</xLgr><nro>${escapeXml(ENDERECO_REMETENTE_FIXO.nro)}</nro><xBairro>${escapeXml(ENDERECO_REMETENTE_FIXO.xBairro)}</xBairro><cMun>${ENDERECO_REMETENTE_FIXO.cMun}</cMun><xMun>${escapeXml(ENDERECO_REMETENTE_FIXO.xMun)}</xMun><UF>${ENDERECO_REMETENTE_FIXO.UF}</UF><CEP>${ENDERECO_REMETENTE_FIXO.CEP}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneRem}</enderEmit>${tagIERem}<CRT>${CRT_REMETENTE_FIXO}</CRT></emit><dest>${tagDocDest}<xNome>${escapeXml(xNome)}</xNome><enderDest><xLgr>${escapeXml(xLgr)}</xLgr><nro>${escapeXml(nroXml)}</nro>${tagCplEntrega}<xBairro>${escapeXml(xBairro)}</xBairro><cMun>${cMun}</cMun><xMun>${escapeXml(xMun)}</xMun><UF>${uf}</UF><CEP>${cepDest}</CEP><cPais>1058</cPais><xPais>Brasil</xPais>${tagFoneDest}</enderDest><indIEDest>${indIEDest}</indIEDest>${tagIEDest}${tagEmailDest}</dest><det nItem="1"><prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>${escapeXml(PRODUTO_PADRAO_XML)}</xProd><NCM>62121000</NCM><CFOP>${cfop}</CFOP><uCom>UN</uCom><qCom>1.0000</qCom><vUnCom>${vNF}00000000</vUnCom><vProd>${vNF}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>1.0000</qTrib><vUnTrib>${vNF}00000000</vUnTrib><indTot>1</indTot></prod><imposto><vTotTrib>0.00</vTotTrib><ICMS><ICMSSN102><orig>0</orig><CSOSN>102</CSOSN></ICMSSN102></ICMS><PIS><PISNT><CST>07</CST></PISNT></PIS><COFINS><COFINSNT><CST>07</CST></COFINSNT></COFINS></imposto><vItem>${vNF}</vItem></det><total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCPUFDest>0.00</vFCPUFDest><vICMSUFDest>0.00</vICMSUFDest><vICMSUFRemet>0.00</vICMSUFRemet><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF><vTotTrib>0.00</vTotTrib></ICMSTot><vNFTot>${vNF}</vNFTot></total><transp><modFrete>1</modFrete><vol><qVol>1</qVol><esp>Volumes</esp><pesoL>0.000</pesoL><pesoB>0.000</pesoB></vol></transp><pag><detPag><tPag>90</tPag><vPag>0.00</vPag></detPag></pag><infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL</infCpl></infAdic></infNFe></NFe><protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><verAplic>SVRS2612041927DR</verAplic><chNFe>${chNFe}</chNFe><dhRecbto>${dhEmi}</dhRecbto><nProt>${nProt}</nProt><digVal>iOYhH8llTF8u5UTLphqOhwEkq3c=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe></nfeProc>`;
 
       const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
